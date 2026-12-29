@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace IoTDeviceMonitor.Models
+namespace IoTDeviceMonitor.Interfaces
 {
-    internal class DeviceStatus
+    internal interface IDeviceRepository
     {
     }
 }
