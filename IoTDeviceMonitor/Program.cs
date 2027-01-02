@@ -6,14 +6,14 @@ namespace IoTDeviceMonitor;
 
 internal static class Program
 {
-    private const string DataFile = "devices.json";
-    private const string LogFile = "audit.log";
+    private const string DataFile = "devices.json"; // Persisted device store in working directory
+    private const string LogFile = "audit.log"; // Append-only action log
 
     private static void Main()
     {
         var service = new DeviceMonitorService(DataFile, LogFile);
-        IDeviceRepository repo = service;
-        service.Load();
+        IDeviceRepository repo = service; // Program interacts through the repository abstraction
+        service.Load(); // Restore saved devices before starting the menu loop
 
         while (true)
         {
@@ -46,11 +46,11 @@ internal static class Program
                     SortDevices(repo);
                     break;
                 case "6":
-                    service.ExportReport("device-report.txt");
+                    service.ExportReport("device-report.txt"); // Uses service-only export outside IDeviceRepository
                     Console.WriteLine("Report exported to device-report.txt.");
                     break;
                 case "7":
-                    service.Save();
+                    service.Save(); // Flush changes to JSON before exiting
                     Console.WriteLine("Saved. Goodbye.");
                     return;
                 default:
@@ -106,6 +106,7 @@ internal static class Program
         Console.Write("New Status (Unknown, Online, Offline, Maintenance, Error): ");
         string raw = Console.ReadLine()?.Trim() ?? string.Empty;
 
+        // Accept case-insensitive enum names from console input
         if (!Enum.TryParse<DeviceStatus>(raw, ignoreCase: true, out var status))
         {
             Console.WriteLine("Invalid status.");
