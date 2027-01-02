@@ -5,12 +5,14 @@ using IoTDeviceMonitor.Models;
 
 namespace IoTDeviceMonitor.Services
 {
+    // Implements IDeviceRepository with in-memory tracking, JSON persistence, and audit logging
     public class DeviceMonitorService : IDeviceRepository
     {
         private readonly string _dataFilePath;
         private readonly string _logFilePath;
         private readonly List<NetworkDevice> _devices = [];
 
+        // Pretty-print saved JSON so device records remain readable outside the app
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
             WriteIndented = true
@@ -24,11 +26,13 @@ namespace IoTDeviceMonitor.Services
 
         public IReadOnlyList<NetworkDevice> GetAll() => _devices.AsReadOnly();
 
+        // Case-insensitive ID lookup to prevent duplicate IDs across mixed casing
         public NetworkDevice? GetById(string deviceId) =>
             _devices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
 
         public bool Add(NetworkDevice device)
         {
+            // Reject blank IDs and duplicates before mutating state or logging
             if (string.IsNullOrWhiteSpace(device.Id) || GetById(device.Id) is not null)
             {
                 return false;
@@ -48,10 +52,12 @@ namespace IoTDeviceMonitor.Services
             }
 
             device.Status = newStatus;
+            // Default to current UTC time when callers do not supply an explicit timestamp
             device.LastSeenUtc = lastSeenUtc ?? DateTime.UtcNow;
             AppendLog($"STATUS {device.Id} -> {newStatus}");
             return true;
         }
+
         public bool Remove(string deviceId)
         {
             var device = GetById(deviceId);
@@ -72,6 +78,7 @@ namespace IoTDeviceMonitor.Services
                 return GetAll();
             }
 
+            // Match partial text across ID, name, IP, and location
             return _devices
                 .Where(d =>
                     d.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -80,8 +87,10 @@ namespace IoTDeviceMonitor.Services
                     d.Location.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
+
         public IReadOnlyList<NetworkDevice> GetSortedBy(string sortBy, bool descending = false)
         {
+            // Fall back to ID sorting for unrecognized sort keys
             IEnumerable<NetworkDevice> ordered = sortBy.Trim().ToLowerInvariant() switch
             {
                 "name" => _devices.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
@@ -112,6 +121,7 @@ namespace IoTDeviceMonitor.Services
             }
             catch (JsonException)
             {
+                // Recover gracefully with an empty list instead of crashing startup on corrupt JSON
                 AppendLog($"WARN Malformed JSON in {_dataFilePath}; starting with empty device list.");
             }
         }
@@ -139,6 +149,7 @@ namespace IoTDeviceMonitor.Services
             AppendLog($"EXPORT report to {outputPath}");
         }
 
+        // Appends UTC-stamped audit entries so actions remain traceable across runs
         private void AppendLog(string message)
         {
             string line = $"{DateTime.UtcNow:u} | {message}{Environment.NewLine}";
